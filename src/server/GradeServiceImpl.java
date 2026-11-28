@@ -5,78 +5,205 @@ import interfaces.StudentListener;
 
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class GradeServiceImpl extends UnicastRemoteObject
         implements GradeService {
 
-    private HashMap<String, Integer> marks;
-    private HashMap<String, StudentListener> subscribers;
+    private final ConcurrentHashMap<String, Integer> marks;
+    private final ConcurrentHashMap<String, String> requests;
+    private final ConcurrentHashMap<String, Subscriber> subscribers;
+
+    private final ExecutorService notificationPool;
+
+    private static final long DEFAULT_LEASE = 60000;
+
+    private static class Subscriber {
+
+        StudentListener listener;
+        long expiryTime;
+
+        Subscriber(StudentListener listener, long expiryTime) {
+            this.listener = listener;
+            this.expiryTime = expiryTime;
+        }
+    }
 
     public GradeServiceImpl() throws RemoteException {
-        marks = new HashMap<>();
-        subscribers = new HashMap<>();
+
+        super();
+
+        marks = new ConcurrentHashMap<>();
+        requests = new ConcurrentHashMap<>();
+        subscribers = new ConcurrentHashMap<>();
+
+        notificationPool = Executors.newFixedThreadPool(20);
     }
 
     @Override
-    public synchronized void submitMark(String studentId, String unitCode, int mark)
+    public void submitMark(String studentId, String unitCode, int mark)
             throws RemoteException {
 
-        String key = studentId + ":" + unitCode;
-        marks.put(key, mark);
-
-        System.out.println("Mark submitted for " + studentId);
+        submitMark(
+            java.util.UUID.randomUUID().toString(),
+            studentId,
+            unitCode,
+            mark
+        );
     }
 
     @Override
-    public synchronized int getMark(String studentId, String unitCode)
+    public void submitMark(String requestId, String studentId,
+                           String unitCode, int mark)
             throws RemoteException {
 
-        String key = studentId + ":" + unitCode;
+        if (requestId == null || requestId.trim().isEmpty()
+                || studentId == null || studentId.trim().isEmpty()
+                || unitCode == null || unitCode.trim().isEmpty()
+                || mark < 0 || mark > 100) {
 
-        if (marks.containsKey(key)) {
-            return marks.get(key);
+            throw new RemoteException("Invalid mark submission.");
         }
 
-        return -1;
-    }
+        String key = studentId + ":" + unitCode;
 
-    @Override
-    public void publishMarks(String unitCode) throws RemoteException {
+        String requestData = key + ":" + mark;
 
-        System.out.println("Publishing marks for " + unitCode);
+        String previousRequest =
+                requests.putIfAbsent(requestId, requestData);
 
-        for (Map.Entry<String, StudentListener> entry
-                : subscribers.entrySet()) {
+        if (previousRequest != null) {
 
-            try {
-                entry.getValue().markPublished(unitCode);
-
-            } catch (RemoteException e) {
-                System.out.println(
-                    "Could not notify " + entry.getKey()
+            if (!previousRequest.equals(requestData)) {
+                throw new RemoteException(
+                    "Request ID already used for different data."
                 );
             }
+
+            System.out.println(
+                "Duplicate request ignored: " + requestId
+            );
+
+            return;
+        }
+
+        marks.put(key, mark);
+
+        System.out.println(
+            "Mark submitted for " + studentId
+        );
+    }
+
+    @Override
+    public int getMark(String studentId, String unitCode)
+            throws RemoteException {
+
+        String key = studentId + ":" + unitCode;
+
+        return marks.getOrDefault(key, -1);
+    }
+
+    @Override
+    public void publishMarks(String unitCode)
+            throws RemoteException {
+
+        System.out.println(
+            "Publishing marks for " + unitCode
+        );
+
+        long now = System.currentTimeMillis();
+
+        for (String studentId : subscribers.keySet()) {
+
+            Subscriber subscriber = subscribers.get(studentId);
+
+            if (subscriber == null) {
+                continue;
+            }
+
+            if (subscriber.expiryTime <= now) {
+
+                subscribers.remove(studentId, subscriber);
+
+                System.out.println(
+                    "Expired subscription: " + studentId
+                );
+
+                continue;
+            }
+
+            notificationPool.submit(() -> {
+
+                try {
+
+                    subscriber.listener.markPublished(unitCode);
+
+                    System.out.println(
+                        "Notification sent to " + studentId
+                    );
+
+                } catch (RemoteException e) {
+
+                    subscribers.remove(studentId, subscriber);
+
+                    FailureLogger.log(
+                        "Could not notify student "
+                        + studentId + ": " + e.getMessage()
+                    );
+
+                    System.out.println(
+                        "Removed unreachable student: " + studentId
+                    );
+                }
+            });
         }
     }
 
     @Override
-    public synchronized void subscribe(
-            String studentId, StudentListener listener)
+    public void subscribe(String studentId, StudentListener listener)
             throws RemoteException {
 
-        subscribers.put(studentId, listener);
-
-        System.out.println(studentId + " subscribed successfully.");
+        subscribe(studentId, listener, DEFAULT_LEASE);
     }
 
     @Override
-    public synchronized void unsubscribe(String studentId)
+    public void subscribe(String studentId, StudentListener listener,
+                          long leaseMillis)
+            throws RemoteException {
+
+        if (studentId == null || studentId.trim().isEmpty()
+                || listener == null || leaseMillis <= 0) {
+
+            throw new RemoteException(
+                "Invalid subscription details."
+            );
+        }
+
+        long expiryTime = System.currentTimeMillis() + leaseMillis;
+
+        subscribers.put(
+            studentId,
+            new Subscriber(listener, expiryTime)
+        );
+
+        System.out.println(
+            studentId + " subscribed successfully."
+        );
+    }
+
+    @Override
+    public void unsubscribe(String studentId)
             throws RemoteException {
 
         subscribers.remove(studentId);
 
-        System.out.println(studentId + " unsubscribed.");
+        System.out.println(
+            studentId + " unsubscribed."
+        );
     }
+public void shutdown() {
+    notificationPool.shutdownNow();
+}
 }
