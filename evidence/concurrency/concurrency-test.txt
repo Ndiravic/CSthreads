@@ -1,0 +1,79 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< ke.ac.kyu:kyucampusgrade >----------------------
+[INFO] Building kyucampusgrade 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ kyucampusgrade ---
+[INFO] Deleting C:\Users\Admin\Downloads\KYUCampusGrade_fixed\KYUCampusGrade\target
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ kyucampusgrade ---
+[INFO] skip non existing resourceDirectory C:\Users\Admin\Downloads\KYUCampusGrade_fixed\KYUCampusGrade\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ kyucampusgrade ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 8 source files with javac [debug release 11] to target\classes
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ kyucampusgrade ---
+[INFO] skip non existing resourceDirectory C:\Users\Admin\Downloads\KYUCampusGrade_fixed\KYUCampusGrade\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ kyucampusgrade ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 1 source file with javac [debug release 11] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ kyucampusgrade ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running server.GradeServiceTest
+Mark submitted for KYU001
+Mark submitted for KYU001
+Mark submitted for KYU001
+Publishing marks for SPC2401
+Mark submitted for KYU001
+Mark submitted for KYU001
+Duplicate request ignored: REQ004
+Mark submitted for KYU3
+Mark submitted for KYU4
+Mark submitted for KYU6
+Mark submitted for KYU2
+Mark submitted for KYU7
+Mark submitted for KYU5
+Mark submitted for KYU1
+Mark submitted for KYU9
+Mark submitted for KYU11
+Mark submitted for KYU10
+Mark submitted for KYU8
+Mark submitted for KYU12
+Mark submitted for KYU13
+Mark submitted for KYU14
+Mark submitted for KYU15
+Mark submitted for KYU16
+Mark submitted for KYU17
+Mark submitted for KYU18
+Mark submitted for KYU19
+Mark submitted for KYU20
+KYU001 subscribed successfully.
+Mark submitted for KYU001
+Publishing marks for SPC2401
+Notification sent to KYU001
+Mark submitted for KYU001
+Mark submitted for KYU002
+KYU001 subscribed successfully.
+KYU001 subscribed successfully.
+KYU001 unsubscribed.
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.112 s -- in server.GradeServiceTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  13.282 s
+[INFO] Finished at: 2026-11-28T09:47:30+03:00
+[INFO] ------------------------------------------------------------------------
