@@ -1,0 +1,4 @@
+2026-11-28T09:52:21.725079600 - Server startup failure: Port already in use: 1099; nested exception is: 
+	java.net.BindException: Address already in use: bind
+2026-11-28T10:03:29.426306200 - Could not notify student KYU002: Connection refused to host: 169.254.185.230; nested exception is: 
+	java.net.ConnectException: Connection refused: connect
