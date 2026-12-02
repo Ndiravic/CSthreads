@@ -1,3 +1,4 @@
+
 package server;
 
 import interfaces.GradeService;
@@ -5,9 +6,12 @@ import interfaces.StudentListener;
 
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class GradeServiceImpl extends UnicastRemoteObject
         implements GradeService {
@@ -17,8 +21,10 @@ public class GradeServiceImpl extends UnicastRemoteObject
     private final ConcurrentHashMap<String, Subscriber> subscribers;
 
     private final ExecutorService notificationPool;
+    private final ScheduledExecutorService leaseScheduler;
 
     private static final long DEFAULT_LEASE = 60000;
+    private static final long CLEANUP_INTERVAL_SECONDS = 5;
 
     private static class Subscriber {
 
@@ -31,15 +37,42 @@ public class GradeServiceImpl extends UnicastRemoteObject
         }
     }
 
-    public GradeServiceImpl() throws RemoteException {
+    // Constructor with configurable notification thread count
+    public GradeServiceImpl(int notificationThreads)
+            throws RemoteException {
 
         super();
+
+        if (notificationThreads <= 0) {
+            throw new IllegalArgumentException(
+                "Notification thread count must be greater than zero."
+            );
+        }
 
         marks = new ConcurrentHashMap<>();
         requests = new ConcurrentHashMap<>();
         subscribers = new ConcurrentHashMap<>();
 
-        notificationPool = Executors.newFixedThreadPool(20);
+        notificationPool =
+                Executors.newFixedThreadPool(notificationThreads);
+
+        leaseScheduler =
+                Executors.newSingleThreadScheduledExecutor();
+
+        leaseScheduler.scheduleAtFixedRate(
+            this::removeExpiredSubscribers,
+            CLEANUP_INTERVAL_SECONDS,
+            CLEANUP_INTERVAL_SECONDS,
+            TimeUnit.SECONDS
+        );
+
+        System.out.println(
+            "Automatic lease expiry scheduler started."
+        );
+
+        System.out.println(
+            "Notification thread pool size: " + notificationThreads
+        );
     }
 
     @Override
@@ -68,7 +101,6 @@ public class GradeServiceImpl extends UnicastRemoteObject
         }
 
         String key = studentId + ":" + unitCode;
-
         String requestData = key + ":" + mark;
 
         String previousRequest =
@@ -115,21 +147,19 @@ public class GradeServiceImpl extends UnicastRemoteObject
 
         long now = System.currentTimeMillis();
 
-        for (String studentId : subscribers.keySet()) {
+        for (Map.Entry<String, Subscriber> entry
+                : subscribers.entrySet()) {
 
-            Subscriber subscriber = subscribers.get(studentId);
-
-            if (subscriber == null) {
-                continue;
-            }
+            String studentId = entry.getKey();
+            Subscriber subscriber = entry.getValue();
 
             if (subscriber.expiryTime <= now) {
 
-                subscribers.remove(studentId, subscriber);
-
-                System.out.println(
-                    "Expired subscription: " + studentId
-                );
+                if (subscribers.remove(studentId, subscriber)) {
+                    System.out.println(
+                        "Expired subscription: " + studentId
+                    );
+                }
 
                 continue;
             }
@@ -203,7 +233,43 @@ public class GradeServiceImpl extends UnicastRemoteObject
             studentId + " unsubscribed."
         );
     }
-public void shutdown() {
-    notificationPool.shutdownNow();
-}
+
+    // Automatically remove expired subscriptions
+    private void removeExpiredSubscribers() {
+
+        long now = System.currentTimeMillis();
+
+        for (Map.Entry<String, Subscriber> entry
+                : subscribers.entrySet()) {
+
+            String studentId = entry.getKey();
+            Subscriber subscriber = entry.getValue();
+
+            if (subscriber.expiryTime <= now) {
+
+                if (subscribers.remove(studentId, subscriber)) {
+
+                    System.out.println(
+                        "Automatically removed expired subscription: "
+                        + studentId
+                    );
+                }
+            }
+        }
+    }
+
+    // Shut down background services
+    public void shutdown() {
+
+        System.out.println(
+            "Stopping notification and lease expiry services..."
+        );
+
+        leaseScheduler.shutdownNow();
+        notificationPool.shutdownNow();
+
+        System.out.println(
+            "Background services stopped."
+        );
+    }
 }
