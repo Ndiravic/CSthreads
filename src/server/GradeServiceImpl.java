@@ -37,6 +37,10 @@ public class GradeServiceImpl extends UnicastRemoteObject
         }
     }
 
+    // constructor for testing
+    public GradeServiceImpl() throws RemoteException {
+        this(20);
+    }
     // Constructor with configurable notification thread count
     public GradeServiceImpl(int notificationThreads)
             throws RemoteException {
